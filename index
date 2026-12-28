@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>南倉設備自動檢查點檢系統</title>
+  <style>
+    :root {
+      --primary: #EE4D2D;
+      --primary-dark: #D73211;
+      --primary-soft: #FFF2EE;
+      --bg: #F4F5F7;
+      --card: #FFFFFF;
+      --text: #111827;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+      --ok: #15803D;
+      --ok-bg: #DCFCE7;
+      --err: #B91C1C;
+      --err-bg: #FEE2E2;
+      --warn: #B45309;
+      --warn-bg: #FEF3C7;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      padding: 0 0 40px 0;
+      font-family: "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 16px;
+      line-height: 1.45;
+    }
+    .header {
+      background: linear-gradient(135deg, #EE4D2D 0%, #FF6633 100%);
+      color: #fff;
+      padding: 16px 16px 18px 16px;
+      box-shadow: 0 3px 12px rgba(238, 77, 45, 0.28);
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .header h1 { margin: 0; font-size: 20px; font-weight: 900; letter-spacing: 0.5px; }
+    .header .sub { font-size: 13px; opacity: 0.92; margin-top: 2px; }
+
+    .wrap { max-width: 680px; margin: 14px auto; padding: 0 12px; }
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+    .card-title {
+      font-size: 17px;
+      font-weight: 900;
+      margin: 0 0 12px 0;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--primary-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .eq-banner {
+      background: var(--primary-soft);
+      border: 2px solid #FFD2C6;
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .eq-banner .eq-no { font-size: 22px; font-weight: 900; color: var(--primary-dark); }
+    .eq-banner .eq-meta { font-size: 14px; font-weight: 700; color: #374151; margin-top: 3px; }
+
+    .alert-box {
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      font-weight: 800;
+    }
+    .alert-danger { background: var(--err-bg); border: 2px solid #F87171; color: var(--err); }
+    .alert-warn { background: var(--warn-bg); border: 2px solid #FBBF24; color: #92400E; }
+
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .field label { font-size: 14px; font-weight: 800; color: #374151; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
+      width: 100%;
+      font-family: inherit;
+      font-size: 16px;
+      padding: 10px 12px;
+      border: 1.5px solid #D1D5DB;
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+
+    .seg-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .seg-btn {
+      border: 2px solid var(--border);
+      background: #F9FAFB;
+      border-radius: 10px;
+      padding: 11px 8px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 900;
+      color: #4B5563;
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+      color: var(--primary-dark);
+    }
+
+    .quick-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .btn {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; width: 100%; padding: 14px; font-size: 18px; }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-ok { background: var(--ok); color: #fff; font-size: 15px; }
+    .btn-muted { background: #6B7280; color: #fff; font-size: 15px; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); font-size: 14px; padding: 8px 12px; }
+
+    .check-item {
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #FAFAFA;
+    }
+    .check-item.is-fault { border-color: #F87171; background: #FEF2F2; }
+    .check-head { font-size: 12px; font-weight: 800; color: var(--primary-dark); margin-bottom: 4px; }
+    .check-text { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: #111827; }
+    .vx-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .vx-btn {
+      border: 2px solid #D1D5DB;
+      background: #fff;
+      border-radius: 10px;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+      color: #374151;
+    }
+    .vx-btn.sel-v { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
+    .vx-btn.sel-x { border-color: var(--err); background: var(--err-bg); color: var(--err); }
+
+    .sig-box {
+      border: 2px dashed var(--primary);
+      border-radius: 12px;
+      background: #FFFDFC;
+      overflow: hidden;
+    }
+    canvas#sigCanvas {
+      width: 100%;
+      height: 155px;
+      display: block;
+      touch-action: none;
+    }
+
+    .photo-preview {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+    .photo-preview img {
+      width: 84px;
+      height: 84px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1.5px solid #D1D5DB;
+    }
+
+    .loading {
+      position: fixed;
+      inset: 0;
+      background: rgba(255, 255, 255, 0.85);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      gap: 12px;
+      font-weight: 900;
+      color: #374151;
+    }
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 5px solid #FFD2C6;
+      border-top-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <h1>🛡️ 南倉設備自動檢查點檢</h1>
+    <div class="sub">現場免登入掃碼填寫・異常即刻停用通報</div>
+  </header>
+
+  <main class="wrap">
+    <!-- 設備選擇 / 掃碼鎖定區 -->
+    <div class="card">
+      <div class="card-title">
+        <span>🚜 設備資訊</span>
+        <button type="button" id="btnSwitchEq" class="btn btn-outline hidden" onclick="toggleManualPicker()">切換其他機台</button>
+      </div>
+
+      <div id="manualPicker">
+        <div class="grid-2">
+          <div class="field">
+            <label for="selWh">倉別</label>
+            <select id="selWh" onchange="onWhChange()"></select>
+          </div>
+          <div class="field">
+            <label for="selGrp">組別</label>
+            <select id="selGrp" onchange="onGrpChange()"></select>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="selEq">選擇設備與編號</label>
+          <select id="selEq" onchange="onEqSelected()"></select>
+        </div>
+      </div>
+
+      <div id="eqBanner" class="eq-banner hidden" style="margin-top:10px;">
+        <div class="eq-no" id="bnNo">—</div>
+        <div class="eq-meta" id="bnMeta">—</div>
+      </div>
+    </div>
+
+    <!-- 停用／維修中禁止使用紅牌警告 -->
+    <div id="lockedAlert" class="alert-box alert-danger hidden"></div>
+
+    <!-- 每月定期檢查未完成提醒 -->
+    <div id="monthlyRemindAlert" class="alert-box alert-warn hidden"></div>
+
+    <!-- 點檢表單主體（正常機台才顯示） -->
+    <div id="formMain" class="hidden">
+      <div class="card">
+        <div class="card-title"><span>📋 檢查類型與班別</span></div>
+
+        <div class="seg-tabs">
+          <button type="button" id="tabDaily" class="seg-btn active" onclick="setFreq('DAILY')">每日作業前檢點</button>
+          <button type="button" id="tabMonthly" class="seg-btn" onclick="setFreq('MONTHLY')">每月定期檢查</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="inpDate">檢查日期</label>
+            <input type="date" id="inpDate" />
+          </div>
+          <div class="field" id="shiftFieldWrap">
+            <label for="selShift">班別</label>
+            <select id="selShift" onchange="onShiftChange()">
+              <option value="早班">早班</option>
+              <option value="晚班">晚班</option>
+              <option value="夜班">夜班</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 早班使用前時數（僅每日早班顯示） -->
+        <div id="hoursWrap" class="field">
+          <label for="inpHours">使用前時數（早班必填）<span id="lastHoursHint" style="color:var(--primary);font-weight:800;"></span></label>
+          <input type="text" id="inpHours" inputmode="decimal" placeholder="請輸入機台儀表顯示時數" />
+        </div>
+      </div>
+
+      <!-- 檢查項目區 -->
+      <div class="card">
+        <div class="card-title">
+          <span id="itemsTitle">✅ 檢查項目</span>
+        </div>
+
+        <div id="quickActions" class="quick-actions">
+          <button type="button" class="btn btn-ok" onclick="markAllNormal()">✅ 一鍵全部正常 (V)</button>
+          <button type="button" id="btnUnused" class="btn btn-muted" onclick="toggleUnusedDay()">➖ 當日未使用 (－)</button>
+        </div>
+
+        <div id="unusedBanner" class="alert-box alert-warn hidden" style="margin-bottom:0;">
+          已選擇「當日未使用 (－)」，無需逐項檢點，請直接於下方簽名送出即可。
+        </div>
+
+        <div id="itemsContainer"></div>
+      </div>
+
+      <!-- 異常故障說明與現場拍照（任一項 X 時強制顯示） -->
+      <div id="faultCard" class="card hidden" style="border:2px solid #F87171;background:#FFFBFB;">
+        <div class="card-title" style="color:var(--err);"><span>🚨 異常停用通報與故障說明（必填）</span></div>
+        <div class="field">
+          <label for="inpFaultDesc">故障說明 *（送出後將立即鎖定停用並通知主管／職安）</label>
+          <textarea id="inpFaultDesc" rows="3" placeholder="請詳實描述異常狀況（例如：貨叉無法上升、煞車異常、油壓缸漏油...）"></textarea>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="inpPhoto">現場異常拍照存證（選填，最多 1 張，系統自動壓縮）</label>
+          <input type="file" id="inpPhoto" accept="image/*" capture="environment" onchange="onPhotoSelected(event)" />
+          <div id="photoPreview" class="photo-preview"></div>
+        </div>
+      </div>
+
+      <!-- 點檢人員與手寫簽名 -->
+      <div class="card">
+        <div class="card-title">
+          <span>✍️ 點檢人員簽名</span>
+          <button type="button" class="btn btn-outline" onclick="clearSig()">🧹 清除重簽</button>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="inpName">點檢人員姓名 *</label>
+            <input type="text" id="inpName" placeholder="請輸入姓名" />
+          </div>
+          <div class="field">
+            <label for="inpEmpId">員工編號 *</label>
+            <input type="text" id="inpEmpId" placeholder="請輸入工號" />
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:14px;">
+          <label>請於下方虛線框內手寫簽名 *</label>
+          <div class="sig-box">
+            <canvas id="sigCanvas"></canvas>
+          </div>
+        </div>
+
+        <button type="button" id="btnSubmit" class="btn btn-primary" onclick="submitInspection()">📤 送出點檢紀錄</button>
+      </div>
+    </div>
+
+    <!-- 提交成功回饋卡 -->
+    <div id="successCard" class="card hidden" style="text-align:center;padding:30px 18px;">
+      <div style="font-size:54px;margin-bottom:8px;">✅</div>
+      <h2 id="sucTitle" style="margin:0 0 8px 0;font-weight:900;">點檢紀錄已送出！</h2>
+      <p id="sucMsg" style="color:#4B5563;margin:0 0 18px 0;"></p>
+      <button type="button" class="btn btn-primary" onclick="location.reload()">繼續點檢下一台</button>
+    </div>
+  </main>
+
+  <div id="loading" class="loading">
+    <div class="spinner"></div>
+    <div id="loadingMsg">正在載入最新設備清單...</div>
+  </div>
+
+  <script>
+    const RELAY_API_URL = 'https://script.google.com/macros/s/AKfycbyUClgYWkts09RzWZnYyE0n7bV0K04Eukm1zUgxNQ-G0J7cFpmSLFS-l9vW28Gk8hEh/exec';
+
+    const state = {
+      serverDate: '',
+      serverYearMonth: '',
+      equipment: [],
+      templates: [],
+      selectedEq: null,
+      freqType: 'DAILY',
+      isUnusedDay: false,
+      answers: {},
+      photos: [],
+      hasStroke: false
+    };
+
+    let sigCanvas, sigCtx, isDrawing = false;
+
+    function setLoading(show, msg) {
+      const el = document.getElementById('loading');
+      if (msg) document.getElementById('loadingMsg').textContent = msg;
+      el.classList.toggle('hidden', !show);
+    }
+
+    function initSigPad() {
+      sigCanvas = document.getElementById('sigCanvas');
+      sigCtx = sigCanvas.getContext('2d');
+      resizeSigCanvas();
+
+      function pos(e) {
+        const r = sigCanvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (cx - r.left) * (sigCanvas.width / r.width), y: (cy - r.top) * (sigCanvas.height / r.height) };
+      }
+      function down(e) {
+        e.preventDefault();
+        isDrawing = true;
+        state.hasStroke = true;
+        const p = pos(e);
+        sigCtx.beginPath();
+        sigCtx.moveTo(p.x, p.y);
+      }
+      function move(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        const p = pos(e);
+        sigCtx.lineTo(p.x, p.y);
+        sigCtx.stroke();
+      }
+      function up(e) {
+        if (!isDrawing) return;
+        e.preventDefault();
+        isDrawing = false;
+      }
+
+      sigCanvas.addEventListener('mousedown', down);
+      sigCanvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', up);
+      sigCanvas.addEventListener('touchstart', down, { passive: false });
+      sigCanvas.addEventListener('touchmove', move, { passive: false });
+      sigCanvas.addEventListener('touchend', up, { passive: false });
+    }
+
+    function resizeSigCanvas() {
+      if (!sigCanvas || !sigCtx) return;
+      sigCanvas.width = 360;
+      sigCanvas.height = 130;
+      sigCtx.lineWidth = 2.6;
+      sigCtx.lineCap = 'round';
+      sigCtx.lineJoin = 'round';
+      sigCtx.strokeStyle = '#111827';
+      state.hasStroke = false;
+    }
+
+    function clearSig() {
+      if (!sigCtx) return;
+      sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+      state.hasStroke = false;
+    }
+
+    async function boot() {
+      document.getElementById('inpName').value = localStorage.getItem('ehs_inspector_name') || '';
+      document.getElementById('inpEmpId').value = localStorage.getItem('ehs_inspector_empid') || '';
+
+      setLoading(true, '正在載入最新設備狀態與題庫...');
+      try {
+        const res = await fetch(RELAY_API_URL + '?t=' + Date.now());
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.message || '讀取失敗');
+
+        state.serverDate = data.serverDate;
+        state.serverYearMonth = data.serverYearMonth;
+        state.equipment = data.equipment || [];
+        state.templates = data.templates || [];
+
+        document.getElementById('inpDate').value = data.serverDate;
+
+        const hr = data.serverHour;
+        let defShift = '早班';
+        if (hr >= 16 && hr < 24) defShift = '晚班';
+        else if (hr >= 0 && hr < 7) defShift = '夜班';
+        document.getElementById('selShift').value = defShift;
+
+        populateWarehouses();
+        initSigPad();
+
+        const params = new URLSearchParams(window.location.search);
+        const qrEqId = params.get('eq');
+        if (qrEqId) {
+          const found = state.equipment.find(e => e.EQ_ID === qrEqId);
+          if (found) {
+            selectEquipment(found, true);
+          } else {
+            alert('找不到 QR Code 對應的設備（' + qrEqId + '），請改用手動選擇。');
+          }
+        }
+      } catch (err) {
+        alert('無法連線至中繼站：' + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function populateWarehouses() {
+      const whs = [...new Set(state.equipment.map(e => e.WAREHOUSE))];
+      const selWh = document.getElementById('selWh');
+      selWh.innerHTML = '<option value="">請選擇倉別</option>' + whs.map(w => '<option value="' + w + '">' + w + '</option>').join('');
+    }
+
+    function onWhChange() {
+      const wh = document.getElementById('selWh').value;
+      const grps = [...new Set(state.equipment.filter(e => e.WAREHOUSE === wh).map(e => e.GROUP_NAME))];
+      const selGrp = document.getElementById('selGrp');
+      selGrp.innerHTML = '<option value="">請選擇組別</option>' + grps.map(g => '<option value="' + g + '">' + g + '</option>').join('');
+      document.getElementById('selEq').innerHTML = '<option value="">請先選組別</option>';
+    }
+
+    function onGrpChange() {
+      const wh = document.getElementById('selWh').value;
+      const grp = document.getElementById('selGrp').value;
+      const list = state.equipment.filter(e => e.WAREHOUSE === wh && e.GROUP_NAME === grp);
+      const selEq = document.getElementById('selEq');
+      selEq.innerHTML = '<option value="">請選擇設備</option>' + list.map(e => {
+        const tag = e.CURRENT_STATUS === 'FAULT' ? ' [⛔停用]' : (e.CURRENT_STATUS === 'REPAIRING' ? ' [🔧維修中]' : '');
+        return '<option value="' + e.EQ_ID + '">' + e.EQUIP_NAME + ' － ' + e.EQUIP_NO + tag + '</option>';
+      }).join('');
+    }
+
+    function onEqSelected() {
+      const id = document.getElementById('selEq').value;
+      const found = state.equipment.find(e => e.EQ_ID === id);
+      if (found) selectEquipment(found, false);
+    }
+
+    function toggleManualPicker() {
+      document.getElementById('manualPicker').classList.toggle('hidden');
+    }
+
+    function selectEquipment(eq, fromQr) {
+      state.selectedEq = eq;
+      if (fromQr) {
+        document.getElementById('manualPicker').classList.add('hidden');
+        document.getElementById('btnSwitchEq').classList.remove('hidden');
+      }
+
+      document.getElementById('eqBanner').classList.remove('hidden');
+      document.getElementById('bnNo').textContent = eq.EQUIP_NAME + ' ｜ 編號：' + eq.EQUIP_NO;
+      document.getElementById('bnMeta').textContent = eq.WAREHOUSE + ' － ' + eq.GROUP_NAME + '（表單：' + eq.DAILY_FORM_CODE + ' / ' + eq.MONTHLY_FORM_CODE + '）';
+
+      const lockedAlert = document.getElementById('lockedAlert');
+      const monthlyAlert = document.getElementById('monthlyRemindAlert');
+      const formMain = document.getElementById('formMain');
+
+      if (eq.CURRENT_STATUS === 'FAULT' || eq.CURRENT_STATUS === 'REPAIRING') {
+        const isRepair = eq.CURRENT_STATUS === 'REPAIRING';
+        lockedAlert.className = 'alert-box ' + (isRepair ? 'alert-warn' : 'alert-danger');
+        lockedAlert.innerHTML =
+          (isRepair ? '🔧 本機台目前【已通報維修中 (R)】，禁止使用！' : '⛔ 本機台目前【異常停用 (X)】，禁止使用！') +
+          '<br/><span style="font-size:14px;font-weight:700;">說明：' + (eq.STATUS_NOTE || '請聯繫現場主管確認') +
+          '<br/>※ 須待修繕完成並由現場主管或職安於系統解除停用後，方可恢復點檢使用。</span>';
+        lockedAlert.classList.remove('hidden');
+        monthlyAlert.classList.add('hidden');
+        formMain.classList.add('hidden');
+        return;
+      }
+
+      lockedAlert.classList.add('hidden');
+      formMain.classList.remove('hidden');
+
+      if (eq.LAST_MONTHLY_YM !== state.serverYearMonth) {
+        monthlyAlert.innerHTML =
+          '🗓️ 提醒：本機台 <strong>' + state.serverYearMonth + '</strong> 尚未完成「每月定期檢查（' + eq.MONTHLY_FORM_CODE + '）」，' +
+          '請於本月第一週由早班一併完成！';
+        monthlyAlert.classList.remove('hidden');
+      } else {
+        monthlyAlert.classList.add('hidden');
+      }
+
+      document.getElementById('lastHoursHint').textContent = eq.LAST_HOURS ? ('（前次紀錄：' + eq.LAST_HOURS + '）') : '';
+      setFreq('DAILY');
+    }
+
+    function setFreq(freq) {
+      state.freqType = freq;
+      state.isUnusedDay = false;
+      state.answers = {};
+      state.photos = [];
+      document.getElementById('photoPreview').innerHTML = '';
+      document.getElementById('inpFaultDesc').value = '';
+
+      document.getElementById('tabDaily').classList.toggle('active', freq === 'DAILY');
+      document.getElementById('tabMonthly').classList.toggle('active', freq === 'MONTHLY');
+      document.getElementById('shiftFieldWrap').classList.toggle('hidden', freq === 'MONTHLY');
+      document.getElementById('btnUnused').classList.toggle('hidden', freq === 'MONTHLY');
+      document.getElementById('unusedBanner').classList.add('hidden');
+
+      onShiftChange();
+      renderCheckItems();
+      updateFaultVisibility();
+    }
+
+    function onShiftChange() {
+      const showHours = state.freqType === 'DAILY' && !state.isUnusedDay && document.getElementById('selShift').value === '早班';
+      document.getElementById('hoursWrap').classList.toggle('hidden', !showHours);
+    }
+
+    function getActiveTemplates() {
+      if (!state.selectedEq) return [];
+      return state.templates
+        .filter(t => t.TEMPLATE_GROUP === state.selectedEq.TEMPLATE_GROUP && t.FREQ_TYPE === state.freqType)
+        .sort((a, b) => parseInt(a.SORT_ORDER, 10) - parseInt(b.SORT_ORDER, 10));
+    }
+
+    function renderCheckItems() {
+      const container = document.getElementById('itemsContainer');
+      if (state.isUnusedDay) {
+        container.innerHTML = '';
+        return;
+      }
+      const list = getActiveTemplates();
+      const formCode = state.freqType === 'MONTHLY' ? state.selectedEq.MONTHLY_FORM_CODE : state.selectedEq.DAILY_FORM_CODE;
+      document.getElementById('itemsTitle').textContent = '✅ 檢查項目（' + formCode + '，共 ' + list.length + ' 題）';
+
+      container.innerHTML = list.map(t => {
+        const key = t.SORT_ORDER;
+        const val = state.answers[key] || '';
+        return (
+          '<div class="check-item ' + (val === 'X' ? 'is-fault' : '') + '" id="ci_' + key + '">' +
+            '<div class="check-head">項次 ' + t.SECTION_NO + ' · ' + t.SECTION_TITLE + '</div>' +
+            '<div class="check-text">' + t.ITEM_TEXT + '</div>' +
+            '<div class="vx-group">' +
+              '<button type="button" class="vx-btn ' + (val === 'V' ? 'sel-v' : '') + '" onclick="setAnswer(\'' + key + '\', \'V\')">V 正常</button>' +
+              '<button type="button" class="vx-btn ' + (val === 'X' ? 'sel-x' : '') + '" onclick="setAnswer(\'' + key + '\', \'X\')">X 異常</button>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    function setAnswer(key, val) {
+      state.isUnusedDay = false;
+      document.getElementById('unusedBanner').classList.add('hidden');
+      state.answers[key] = val;
+      renderCheckItems();
+      updateFaultVisibility();
+    }
+
+    function markAllNormal() {
+      state.isUnusedDay = false;
+      document.getElementById('unusedBanner').classList.add('hidden');
+      getActiveTemplates().forEach(t => { state.answers[t.SORT_ORDER] = 'V'; });
+      onShiftChange();
+      renderCheckItems();
+      updateFaultVisibility();
+    }
+
+    function toggleUnusedDay() {
+      state.isUnusedDay = !state.isUnusedDay;
+      document.getElementById('unusedBanner').classList.toggle('hidden', !state.isUnusedDay);
+      onShiftChange();
+      renderCheckItems();
+      updateFaultVisibility();
+    }
+
+    function updateFaultVisibility() {
+      const hasX = !state.isUnusedDay && Object.values(state.answers).includes('X');
+      document.getElementById('faultCard').classList.toggle('hidden', !hasX);
+    }
+
+    function onPhotoSelected(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onload = function () {
+          const maxW = 560;
+          const scale = Math.min(1, maxW / img.width);
+          const c = document.createElement('canvas');
+          c.width = Math.round(img.width * scale);
+          c.height = Math.round(img.height * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          const compressed = c.toDataURL('image/jpeg', 0.55);
+          state.photos = [compressed];
+          document.getElementById('photoPreview').innerHTML = '<img src="' + compressed + '" alt="異常照片" />';
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function submitInspection() {
+      if (!state.selectedEq) return alert('請先選擇設備。');
+
+      const inspectDate = document.getElementById('inpDate').value;
+      const shift = state.freqType === 'MONTHLY' ? '早班' : document.getElementById('selShift').value;
+      const preHours = document.getElementById('inpHours').value.trim();
+      const name = document.getElementById('inpName').value.trim();
+      const empId = document.getElementById('inpEmpId').value.trim();
+      const faultDesc = document.getElementById('inpFaultDesc').value.trim();
+
+      let overallResult = 'V';
+      if (state.isUnusedDay) {
+        overallResult = '－';
+      } else {
+        const list = getActiveTemplates();
+        const unanswered = list.filter(t => !state.answers[t.SORT_ORDER]);
+        if (unanswered.length > 0) {
+          return alert('尚有 ' + unanswered.length + ' 題尚未點選判定（可點擊「一鍵全部正常」快速填寫）。');
+        }
+        if (Object.values(state.answers).includes('X')) {
+          overallResult = 'X';
+        }
+      }
+
+      if (state.freqType === 'DAILY' && shift === '早班' && overallResult !== '－' && !preHours) {
+        return alert('早班作業前請務必填寫「使用前時數」。');
+      }
+      if (overallResult === 'X' && !faultDesc) {
+        return alert('檢點發現異常 (X)，請務必填寫「故障說明」。');
+      }
+      if (!name || !empId) {
+        return alert('請填寫點檢人員「姓名」與「員工編號」。');
+      }
+      if (!state.hasStroke) {
+        return alert('請於虛線框內完成手寫簽名！');
+      }
+
+      localStorage.setItem('ehs_inspector_name', name);
+      localStorage.setItem('ehs_inspector_empid', empId);
+
+      const payload = {
+        freqType: state.freqType,
+        inspectDate: inspectDate,
+        shift: shift,
+        eqId: state.selectedEq.EQ_ID,
+        overallResult: overallResult,
+        itemsObj: state.isUnusedDay ? {} : state.answers,
+        preHours: preHours,
+        faultDesc: faultDesc,
+        inspectorName: name,
+        inspectorEmpId: empId,
+        sigBase64: sigCanvas.toDataURL('image/png'),
+        photos: state.photos
+      };
+
+      const btn = document.getElementById('btnSubmit');
+      btn.disabled = true;
+      setLoading(true, '正在送出點檢紀錄...');
+
+      try {
+        const res = await fetch(RELAY_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.message || '送出失敗');
+
+        document.getElementById('formMain').classList.add('hidden');
+        document.getElementById('monthlyRemindAlert').classList.add('hidden');
+        document.getElementById('sucTitle').textContent = overallResult === 'X' ? '🚨 異常停用通報已送出' : '✅ 點檢紀錄已送出！';
+        document.getElementById('sucMsg').textContent = data.message + '（單號：' + data.relayId + '）';
+        document.getElementById('successCard').classList.remove('hidden');
+      } catch (err) {
+        alert('送出失敗：' + err.message);
+        btn.disabled = false;
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', boot);
+  </script>
+</body>
+</html>
