@@ -158,8 +158,14 @@
       padding: 12px;
       margin-bottom: 10px;
       background: #FAFAFA;
+      transition: border-color 0.2s, box-shadow 0.2s;
     }
     .check-item.is-fault { border-color: #F87171; background: #FEF2F2; }
+    .check-item.is-missing {
+      border: 2.5px solid #DC2626;
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.2);
+      background: #FFF5F5;
+    }
     .check-head { font-size: 12px; font-weight: 800; color: var(--primary-dark); margin-bottom: 4px; }
     .check-text { font-size: 15px; font-weight: 700; margin-bottom: 10px; color: #111827; }
     .vx-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -176,6 +182,49 @@
     }
     .vx-btn.sel-v { border-color: var(--ok); background: var(--ok-bg); color: var(--ok); }
     .vx-btn.sel-x { border-color: var(--err); background: var(--err-bg); color: var(--err); }
+
+    /* 異常快選標籤 */
+    .tag-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .fault-tag {
+      border: 1.5px solid #FCA5A5;
+      background: #FFFFFF;
+      color: var(--err);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .fault-tag:active { background: var(--err-bg); }
+
+    /* 堆高機證照確認框 */
+    .cert-box {
+      background: #EFF6FF;
+      border: 2px solid #93C5FD;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #1E3A8A;
+      cursor: pointer;
+    }
+    .cert-box input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      flex-shrink: 0;
+      accent-color: #1D4ED8;
+    }
 
     .sig-box {
       border: 2px dashed var(--primary);
@@ -324,9 +373,18 @@
       <!-- 異常故障說明與現場拍照（任一項 X 時強制顯示） -->
       <div id="faultCard" class="card hidden" style="border:2px solid #F87171;background:#FFFBFB;">
         <div class="card-title" style="color:var(--err);"><span>🚨 異常停用通報與故障說明（必填）</span></div>
+        <div style="font-size:13px;font-weight:800;color:#6B7280;margin-bottom:6px;">常見異常快選（點擊自動帶入）：</div>
+        <div class="tag-wrap">
+          <button type="button" class="fault-tag" onclick="appendFaultTag('煞車異常')">＋ 煞車異常</button>
+          <button type="button" class="fault-tag" onclick="appendFaultTag('油壓漏油')">＋ 油壓漏油</button>
+          <button type="button" class="fault-tag" onclick="appendFaultTag('貨叉變形／無法升降')">＋ 貨叉變形／升降異常</button>
+          <button type="button" class="fault-tag" onclick="appendFaultTag('輪胎破損')">＋ 輪胎破損</button>
+          <button type="button" class="fault-tag" onclick="appendFaultTag('電池／充電異常')">＋ 電池／充電異常</button>
+          <button type="button" class="fault-tag" onclick="appendFaultTag('警示燈／喇叭故障')">＋ 警示燈／喇叭故障</button>
+        </div>
         <div class="field">
           <label for="inpFaultDesc">故障說明 *（送出後將立即鎖定停用並通知主管／職安）</label>
-          <textarea id="inpFaultDesc" rows="3" placeholder="請詳實描述異常狀況（例如：貨叉無法上升、煞車異常、油壓缸漏油...）"></textarea>
+          <textarea id="inpFaultDesc" rows="3" placeholder="請點選上方標籤或詳實描述異常狀況..."></textarea>
         </div>
         <div class="field" style="margin-bottom:0;">
           <label for="inpPhoto">現場異常拍照存證（選填，最多 1 張，系統自動壓縮）</label>
@@ -352,6 +410,12 @@
             <input type="text" id="inpEmpId" placeholder="請輸入工號" />
           </div>
         </div>
+
+        <!-- 堆高機操作資格確認勾選框（僅堆高機顯示） -->
+        <label id="forkliftCertWrap" class="cert-box hidden">
+          <input type="checkbox" id="chkForkliftCert" />
+          <span>本人確認持有有效之「堆高機操作技術士證照」或法定合格操作資格，並依安全作業規範進行點檢與操作。</span>
+        </label>
 
         <div class="field" style="margin-bottom:14px;">
           <label>請於下方虛線框內手寫簽名 *</label>
@@ -568,6 +632,11 @@
       lockedAlert.classList.add('hidden');
       formMain.classList.remove('hidden');
 
+      // 堆高機專屬操作資格確認勾選框
+      const isForklift = eq.EQUIP_CATEGORY === '堆高機';
+      document.getElementById('forkliftCertWrap').classList.toggle('hidden', !isForklift);
+      document.getElementById('chkForkliftCert').checked = false;
+
       if (eq.LAST_MONTHLY_YM !== state.serverYearMonth) {
         monthlyAlert.innerHTML =
           '🗓️ 提醒：本機台 <strong>' + state.serverYearMonth + '</strong> 尚未完成「每月定期檢查（' + eq.MONTHLY_FORM_CODE + '）」，' +
@@ -664,6 +733,14 @@
       document.getElementById('faultCard').classList.toggle('hidden', !hasX);
     }
 
+    function appendFaultTag(tagText) {
+      const el = document.getElementById('inpFaultDesc');
+      const cur = el.value.trim();
+      if (cur.indexOf(tagText) !== -1) return;
+      el.value = cur ? (cur + '、' + tagText) : tagText;
+      el.focus();
+    }
+
     function onPhotoSelected(e) {
       const file = e.target.files && e.target.files[0];
       if (!file) return;
@@ -677,7 +754,12 @@
           c.width = Math.round(img.width * scale);
           c.height = Math.round(img.height * scale);
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-          const compressed = c.toDataURL('image/jpeg', 0.55);
+
+          // 雙重安全壓縮：若超過 42,000 字元自動降品質重壓
+          let compressed = c.toDataURL('image/jpeg', 0.55);
+          if (compressed.length > 42000) {
+            compressed = c.toDataURL('image/jpeg', 0.35);
+          }
           state.photos = [compressed];
           document.getElementById('photoPreview').innerHTML = '<img src="' + compressed + '" alt="異常照片" />';
         };
@@ -703,21 +785,49 @@
         const list = getActiveTemplates();
         const unanswered = list.filter(t => !state.answers[t.SORT_ORDER]);
         if (unanswered.length > 0) {
-          return alert('尚有 ' + unanswered.length + ' 題尚未完成檢視，請逐條確認並點選判定（V 或 X）。');
+          // 清除舊紅框並自動捲動至第一題漏填項目
+          document.querySelectorAll('.check-item.is-missing').forEach(el => el.classList.remove('is-missing'));
+          const firstEl = document.getElementById('ci_' + unanswered[0].SORT_ORDER);
+          if (firstEl) {
+            firstEl.classList.add('is-missing');
+            firstEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+          return alert('尚有 ' + unanswered.length + ' 題尚未完成檢視，已為您定位至未填項目，請逐條點選（V 或 X）。');
         }
         if (Object.values(state.answers).includes('X')) {
           overallResult = 'X';
         }
       }
 
-      if (needsHours() && !preHours) {
-        return alert('早班作業前請務必填寫「使用前時數」。');
+      // 早班時數防呆驗證
+      if (needsHours()) {
+        if (!preHours) return alert('早班作業前請務必填寫「使用前時數」。');
+        const numHours = parseFloat(preHours);
+        if (isNaN(numHours) || numHours < 0) {
+          return alert('「使用前時數」請輸入正確的數字。');
+        }
+        const lastNum = parseFloat(state.selectedEq.LAST_HOURS);
+        if (!isNaN(lastNum) && lastNum > 0) {
+          if (numHours < lastNum) {
+            if (!confirm('⚠️ 注意：本次輸入時數（' + numHours + '）小於前次紀錄（' + lastNum + '），請確認是否誤填？\n\n按「確定」仍強制送出，按「取消」返回修改。')) {
+              return;
+            }
+          } else if (numHours - lastNum > 50) {
+            if (!confirm('⚠️ 注意：本次時數較前次增加 ' + (numHours - lastNum).toFixed(1) + ' 小時（超過 50 小時），請確認是否多打一位數？\n\n按「確定」仍強制送出，按「取消」返回修改。')) {
+              return;
+            }
+          }
+        }
       }
+
       if (overallResult === 'X' && !faultDesc) {
         return alert('檢點發現異常 (X)，請務必填寫「故障說明」。');
       }
       if (!name || !empId) {
         return alert('請填寫點檢人員「姓名」與「員工編號」。');
+      }
+      if (state.selectedEq.EQUIP_CATEGORY === '堆高機' && !document.getElementById('chkForkliftCert').checked) {
+        return alert('操作堆高機請先勾選確認持有有效之堆高機操作資格！');
       }
       if (!state.hasStroke) {
         return alert('請於虛線框內完成手寫簽名！');
