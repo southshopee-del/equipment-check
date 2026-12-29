@@ -82,12 +82,14 @@
     .alert-danger { background: var(--err-bg); border: 2px solid #F87171; color: var(--err); }
     .alert-warn { background: var(--warn-bg); border: 2px solid #FBBF24; color: #92400E; }
 
-    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; min-width: 0; }
     .field label { font-size: 14px; font-weight: 800; color: #374151; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
     input[type="text"], input[type="number"], input[type="date"], select, textarea {
       width: 100%;
+      max-width: 100%;
+      min-width: 0;
       font-family: inherit;
       font-size: 16px;
       padding: 10px 12px;
@@ -98,6 +100,10 @@
       outline: none;
     }
     input:focus, select:focus, textarea:focus { border-color: var(--primary); }
+
+    @media (max-width: 480px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
 
     .seg-tabs {
       display: grid;
@@ -291,7 +297,7 @@
           </div>
         </div>
 
-        <!-- 早班使用前時數（僅每日早班顯示） -->
+        <!-- 早班使用前時數（僅堆高機／電動拖板車之每日早班顯示） -->
         <div id="hoursWrap" class="field">
           <label for="inpHours">使用前時數（早班必填）<span id="lastHoursHint" style="color:var(--primary);font-weight:800;"></span></label>
           <input type="text" id="inpHours" inputmode="decimal" placeholder="請輸入機台儀表顯示時數" />
@@ -575,6 +581,12 @@
       setFreq('DAILY');
     }
 
+    function needsHours() {
+      if (!state.selectedEq) return false;
+      if (state.selectedEq.EQUIP_CATEGORY === '手拉式電油壓') return false;
+      return state.freqType === 'DAILY' && !state.isUnusedDay && document.getElementById('selShift').value === '早班';
+    }
+
     function setFreq(freq) {
       state.freqType = freq;
       state.isUnusedDay = false;
@@ -595,8 +607,7 @@
     }
 
     function onShiftChange() {
-      const showHours = state.freqType === 'DAILY' && !state.isUnusedDay && document.getElementById('selShift').value === '早班';
-      document.getElementById('hoursWrap').classList.toggle('hidden', !showHours);
+      document.getElementById('hoursWrap').classList.toggle('hidden', !needsHours());
     }
 
     function getActiveTemplates() {
@@ -680,7 +691,7 @@
 
       const inspectDate = document.getElementById('inpDate').value;
       const shift = state.freqType === 'MONTHLY' ? '早班' : document.getElementById('selShift').value;
-      const preHours = document.getElementById('inpHours').value.trim();
+      const preHours = needsHours() ? document.getElementById('inpHours').value.trim() : '';
       const name = document.getElementById('inpName').value.trim();
       const empId = document.getElementById('inpEmpId').value.trim();
       const faultDesc = document.getElementById('inpFaultDesc').value.trim();
@@ -699,7 +710,7 @@
         }
       }
 
-      if (state.freqType === 'DAILY' && shift === '早班' && overallResult !== '－' && !preHours) {
+      if (needsHours() && !preHours) {
         return alert('早班作業前請務必填寫「使用前時數」。');
       }
       if (overallResult === 'X' && !faultDesc) {
