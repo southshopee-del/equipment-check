@@ -124,7 +124,7 @@
 
     .quick-actions {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      grid-template-columns: 1fr;
       gap: 8px;
       margin-bottom: 14px;
     }
@@ -143,7 +143,6 @@
     }
     .btn-primary { background: var(--primary); color: #fff; width: 100%; padding: 14px; font-size: 18px; }
     .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
-    .btn-ok { background: var(--ok); color: #fff; font-size: 15px; }
     .btn-muted { background: #6B7280; color: #fff; font-size: 15px; }
     .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); font-size: 14px; padding: 8px 12px; }
 
@@ -302,11 +301,10 @@
       <!-- 檢查項目區 -->
       <div class="card">
         <div class="card-title">
-          <span id="itemsTitle">✅ 檢查項目</span>
+          <span id="itemsTitle">✅ 檢查項目（請逐條檢視確認）</span>
         </div>
 
         <div id="quickActions" class="quick-actions">
-          <button type="button" class="btn btn-ok" onclick="markAllNormal()">✅ 一鍵全部正常 (V)</button>
           <button type="button" id="btnUnused" class="btn btn-muted" onclick="toggleUnusedDay()">➖ 當日未使用 (－)</button>
         </div>
 
@@ -588,7 +586,7 @@
       document.getElementById('tabDaily').classList.toggle('active', freq === 'DAILY');
       document.getElementById('tabMonthly').classList.toggle('active', freq === 'MONTHLY');
       document.getElementById('shiftFieldWrap').classList.toggle('hidden', freq === 'MONTHLY');
-      document.getElementById('btnUnused').classList.toggle('hidden', freq === 'MONTHLY');
+      document.getElementById('quickActions').classList.toggle('hidden', freq === 'MONTHLY');
       document.getElementById('unusedBanner').classList.add('hidden');
 
       onShiftChange();
@@ -616,7 +614,7 @@
       }
       const list = getActiveTemplates();
       const formCode = state.freqType === 'MONTHLY' ? state.selectedEq.MONTHLY_FORM_CODE : state.selectedEq.DAILY_FORM_CODE;
-      document.getElementById('itemsTitle').textContent = '✅ 檢查項目（' + formCode + '，共 ' + list.length + ' 題）';
+      document.getElementById('itemsTitle').textContent = '✅ 檢查項目（' + formCode + '，共 ' + list.length + ' 題・請逐條檢視）';
 
       container.innerHTML = list.map(t => {
         const key = t.SORT_ORDER;
@@ -638,15 +636,6 @@
       state.isUnusedDay = false;
       document.getElementById('unusedBanner').classList.add('hidden');
       state.answers[key] = val;
-      renderCheckItems();
-      updateFaultVisibility();
-    }
-
-    function markAllNormal() {
-      state.isUnusedDay = false;
-      document.getElementById('unusedBanner').classList.add('hidden');
-      getActiveTemplates().forEach(t => { state.answers[t.SORT_ORDER] = 'V'; });
-      onShiftChange();
       renderCheckItems();
       updateFaultVisibility();
     }
@@ -703,7 +692,7 @@
         const list = getActiveTemplates();
         const unanswered = list.filter(t => !state.answers[t.SORT_ORDER]);
         if (unanswered.length > 0) {
-          return alert('尚有 ' + unanswered.length + ' 題尚未點選判定（可點擊「一鍵全部正常」快速填寫）。');
+          return alert('尚有 ' + unanswered.length + ' 題尚未完成檢視，請逐條確認並點選判定（V 或 X）。');
         }
         if (Object.values(state.answers).includes('X')) {
           overallResult = 'X';
