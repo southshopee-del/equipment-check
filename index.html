@@ -81,6 +81,7 @@
     }
     .alert-danger { background: var(--err-bg); border: 2px solid #F87171; color: var(--err); }
     .alert-warn { background: var(--warn-bg); border: 2px solid #FBBF24; color: #92400E; }
+    .alert-ok { background: var(--ok-bg); border: 2px solid #34D399; color: var(--ok); }
 
     .field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; min-width: 0; }
     .field label { font-size: 14px; font-weight: 800; color: #374151; }
@@ -318,6 +319,9 @@
     <!-- 停用／維修中禁止使用紅牌警告 -->
     <div id="lockedAlert" class="alert-box alert-danger hidden"></div>
 
+    <!-- 今日該班／本月已完成點檢即時提示橫幅 -->
+    <div id="alreadyDoneAlert" class="alert-box alert-ok hidden"></div>
+
     <!-- 每月定期檢查未完成提醒 -->
     <div id="monthlyRemindAlert" class="alert-box alert-warn hidden"></div>
 
@@ -334,7 +338,7 @@
         <div class="grid-2">
           <div class="field">
             <label for="inpDate">檢查日期</label>
-            <input type="date" id="inpDate" />
+            <input type="date" id="inpDate" onchange="updateAlreadyDoneBanner()" />
           </div>
           <div class="field" id="shiftFieldWrap">
             <label for="selShift">班別</label>
@@ -450,6 +454,7 @@
       serverYearMonth: '',
       equipment: [],
       templates: [],
+      todayDoneMap: {},
       selectedEq: null,
       freqType: 'DAILY',
       isUnusedDay: false,
@@ -537,6 +542,7 @@
         state.serverYearMonth = data.serverYearMonth;
         state.equipment = data.equipment || [];
         state.templates = data.templates || [];
+        state.todayDoneMap = data.todayDoneMap || {};
 
         document.getElementById('inpDate').value = data.serverDate;
 
@@ -613,6 +619,7 @@
       document.getElementById('bnMeta').textContent = eq.WAREHOUSE + ' － ' + eq.GROUP_NAME + '（表單：' + eq.DAILY_FORM_CODE + ' / ' + eq.MONTHLY_FORM_CODE + '）';
 
       const lockedAlert = document.getElementById('lockedAlert');
+      const alreadyDoneAlert = document.getElementById('alreadyDoneAlert');
       const monthlyAlert = document.getElementById('monthlyRemindAlert');
       const formMain = document.getElementById('formMain');
 
@@ -624,6 +631,7 @@
           '<br/><span style="font-size:14px;font-weight:700;">說明：' + (eq.STATUS_NOTE || '請聯繫現場主管確認') +
           '<br/>※ 須待修繕完成並由現場主管或職安於系統解除停用後，方可恢復點檢使用。</span>';
         lockedAlert.classList.remove('hidden');
+        alreadyDoneAlert.classList.add('hidden');
         monthlyAlert.classList.add('hidden');
         formMain.classList.add('hidden');
         return;
@@ -648,6 +656,57 @@
 
       document.getElementById('lastHoursHint').textContent = eq.LAST_HOURS ? ('（前次紀錄：' + eq.LAST_HOURS + '）') : '';
       setFreq('DAILY');
+    }
+
+    function updateAlreadyDoneBanner() {
+      const alertEl = document.getElementById('alreadyDoneAlert');
+      const btn = document.getElementById('btnSubmit');
+      if (!alertEl || !state.selectedEq) return;
+
+      const eqId = state.selectedEq.EQ_ID;
+      const eqDone = state.todayDoneMap[eqId];
+      const inpDate = document.getElementById('inpDate').value;
+      const shift = document.getElementById('selShift').value;
+
+      let doneInfo = null;
+      let label = '';
+
+      if (state.freqType === 'MONTHLY') {
+        if (inpDate.slice(0, 7) === state.serverYearMonth) {
+          if (eqDone && eqDone.monthly) {
+            doneInfo = eqDone.monthly;
+            label = '本月（' + state.serverYearMonth + '）定期檢查';
+          } else if (state.selectedEq.LAST_MONTHLY_YM === state.serverYearMonth) {
+            doneInfo = { inspector: '已完成', time: '', result: 'V' };
+            label = '本月（' + state.serverYearMonth + '）定期檢查';
+          }
+        }
+      } else {
+        if (inpDate === state.serverDate && eqDone && eqDone.daily && eqDone.daily[shift]) {
+          doneInfo = eqDone.daily[shift];
+          label = '今日【' + shift + '】';
+        }
+      }
+
+      if (doneInfo) {
+        const timeTxt = doneInfo.time ? (' ' + doneInfo.time) : '';
+        const resTxt = doneInfo.result ? ('，結果：' + doneInfo.result) : '';
+        alertEl.innerHTML =
+          '✅ ' + label + '已完成點檢！' +
+          '<br/><span style="font-size:14px;font-weight:700;">點檢人：' + doneInfo.inspector + timeTxt + resTxt +
+          '，無須重複填寫。若需點檢其他班別或月檢，請於下方切換。</span>';
+        alertEl.classList.remove('hidden');
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = '✅ ' + label + '已完成點檢（無須重複送出）';
+        }
+      } else {
+        alertEl.classList.add('hidden');
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '📤 送出點檢紀錄';
+        }
+      }
     }
 
     function needsHours() {
@@ -677,6 +736,7 @@
 
     function onShiftChange() {
       document.getElementById('hoursWrap').classList.toggle('hidden', !needsHours());
+      updateAlreadyDoneBanner();
     }
 
     function getActiveTemplates() {
@@ -865,6 +925,7 @@
         if (!data.ok) throw new Error(data.message || '送出失敗');
 
         document.getElementById('formMain').classList.add('hidden');
+        document.getElementById('alreadyDoneAlert').classList.add('hidden');
         document.getElementById('monthlyRemindAlert').classList.add('hidden');
         document.getElementById('sucTitle').textContent = overallResult === 'X' ? '🚨 異常停用通報已送出' : '✅ 點檢紀錄已送出！';
         document.getElementById('sucMsg').textContent = data.message + '（單號：' + data.relayId + '）';
