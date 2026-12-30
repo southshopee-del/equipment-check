@@ -353,7 +353,7 @@
         <!-- 早班使用前時數（僅堆高機／電動拖板車之每日早班顯示） -->
         <div id="hoursWrap" class="field">
           <label for="inpHours">使用前時數（早班必填）<span id="lastHoursHint" style="color:var(--primary);font-weight:800;"></span></label>
-          <input type="text" id="inpHours" inputmode="decimal" placeholder="請輸入機台儀表顯示時數" />
+          <input type="text" id="inpHours" inputmode="decimal" autocomplete="off" placeholder="請輸入機台儀表顯示時數" />
         </div>
       </div>
 
@@ -407,11 +407,11 @@
         <div class="grid-2">
           <div class="field">
             <label for="inpName">點檢人員姓名 *</label>
-            <input type="text" id="inpName" placeholder="請輸入姓名" />
+            <input type="text" id="inpName" autocomplete="off" placeholder="請輸入姓名" />
           </div>
           <div class="field">
             <label for="inpEmpId">員工編號 *</label>
-            <input type="text" id="inpEmpId" placeholder="請輸入工號" />
+            <input type="text" id="inpEmpId" autocomplete="off" placeholder="請輸入工號" />
           </div>
         </div>
 
@@ -529,8 +529,11 @@
     }
 
     async function boot() {
-      document.getElementById('inpName').value = localStorage.getItem('ehs_inspector_name') || '';
-      document.getElementById('inpEmpId').value = localStorage.getItem('ehs_inspector_empid') || '';
+      // 共用裝置模式：主動清除舊快取並確保每次開啟皆為空白
+      localStorage.removeItem('ehs_inspector_name');
+      localStorage.removeItem('ehs_inspector_empid');
+      document.getElementById('inpName').value = '';
+      document.getElementById('inpEmpId').value = '';
 
       setLoading(true, '正在載入最新設備狀態與題庫...');
       try {
@@ -892,9 +895,6 @@
       if (!state.hasStroke) {
         return alert('請於虛線框內完成手寫簽名！');
       }
-
-      localStorage.setItem('ehs_inspector_name', name);
-      localStorage.setItem('ehs_inspector_empid', empId);
 
       const payload = {
         freqType: state.freqType,
